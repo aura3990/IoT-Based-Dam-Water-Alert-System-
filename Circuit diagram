@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "author": "Nikunj Shrivastava",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "ultrasonic1",
+      "top": -220,
+      "left": -210,
+      "attrs": { "distance": "75" }
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled1",
+      "top": -220,
+      "left": 170,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo1",
+      "top": 30,
+      "left": 250,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": 220,
+      "left": 220,
+      "attrs": { "volume": "0.3" }
+    },
+    {
+      "type": "wokwi-rgb-led",
+      "id": "rgb1",
+      "top": 110,
+      "left": -240,
+      "attrs": { "common": "cathode" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 130,
+      "left": -150,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 160,
+      "left": -150,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 190,
+      "left": -150,
+      "attrs": { "value": "220" }
+    }
+  ],
+  "connections": [
+    [ "ultrasonic1:VCC", "esp:5V", "red", [ "v15", "h130" ] ],
+    [ "ultrasonic1:GND", "esp:GND.1", "black", [ "v25", "h120" ] ],
+    [ "ultrasonic1:TRIG", "esp:5", "orange", [ "v35", "h280" ] ],
+    [ "ultrasonic1:ECHO", "esp:18", "yellow", [ "v45", "h270" ] ],
+
+    [ "oled1:VCC", "esp:3V3", "red", [ "v20", "h-220" ] ],
+    [ "oled1:GND", "esp:GND.2", "black", [ "v30", "h-80" ] ],
+    [ "oled1:SDA", "esp:21", "cyan", [ "v40", "h-70" ] ],
+    [ "oled1:SCL", "esp:22", "blue", [ "v50", "h-60" ] ],
+
+    [ "servo1:V+", "esp:5V", "red", [ "h-25", "v200", "h-275" ] ],
+    [ "servo1:GND", "esp:GND.3", "black", [ "h-35", "v170", "h-155" ] ],
+    [ "servo1:PWM", "esp:13", "green", [ "h-45", "v80", "h-245" ] ],
+
+    [ "bz1:1", "esp:GND.3", "black", [ "v15", "h-120" ] ],
+    [ "bz1:2", "esp:19", "purple", [ "v25", "h-110" ] ],
+
+    [ "rgb1:COM", "esp:GND.1", "black", [ "v-45", "h200" ] ],
+    [ "rgb1:R", "r1:1", "red", [ "v0", "h40" ] ],
+    [ "r1:2", "esp:25", "red", [ "h55", "v-35" ] ],
+    [ "rgb1:G", "r2:1", "green", [ "v10", "h40" ] ],
+    [ "r2:2", "esp:26", "green", [ "h65", "v-55" ] ],
+    [ "rgb1:B", "r3:1", "blue", [ "v20", "h40" ] ],
+    [ "r3:2", "esp:27", "blue", [ "h75", "v-75" ] ]
+  ],
+  "dependencies": {}
+}
