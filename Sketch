@@ -1,0 +1,305 @@
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <ESP32Servo.h>
+
+const char* WIFI_SSID = "Nikunj_IoT";
+const char* WIFI_PASS = "999888777";
+
+#define TRIG_PIN   5
+#define ECHO_PIN   18
+#define SDA_PIN    21
+#define SCL_PIN    22
+#define SERVO_PIN  13
+#define BUZZER_PIN 19
+#define RED_PIN    25
+#define GREEN_PIN  26
+#define BLUE_PIN   27
+
+const float TANK_HEIGHT_CM = 100.0;
+const bool COMMON_ANODE = false;
+
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+Servo gateServo;
+WebServer server(80);
+
+unsigned long prevSensorMillis = 0;
+unsigned long prevAlertMillis  = 0;
+bool alertToggleState = false;
+int beepStep = 0;
+
+float distanceCm   = 0.0;
+float waterLevelCm = 0.0;
+int fillPercent    = 0;
+String statusText  = "SAFE";
+String ipStr       = "Connecting...";
+bool gateOpen      = false;
+int gateMode       = 0; // 0 = AUTO, 1 = FORCE OPEN, 2 = FORCE CLOSE
+
+const char INDEX_HTML[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESP32 Dam Control</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: #0b0f19; color: #e2e8f0; display: flex; justify-content: center; padding: 20px; }
+  .card { background: #131b2e; border: 1px solid #1e293b; border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+  h1 { font-size: 1.25rem; text-align: center; margin-bottom: 4px; color: #38bdf8; }
+  .sub { text-align: center; font-size: 0.8rem; color: #94a3b8; margin-bottom: 20px; }
+  .badge { display: block; text-align: center; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 1.1rem; letter-spacing: 1px; margin-bottom: 20px; }
+  .safe { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid #22c55e; }
+  .warn { background: rgba(234,179,8,0.15); color: #facc15; border: 1px solid #eab308; }
+  .crit { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: 0.6; } }
+  .bar-bg { background: #1e293b; height: 24px; border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
+  .bar-fill { height: 100%; width: 0%; background: #22c55e; transition: width 0.3s, background 0.3s; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .stat { background: #0f172a; padding: 14px; border-radius: 10px; text-align: center; border: 1px solid #1e293b; }
+  .stat span { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; }
+  .stat strong { font-size: 1.2rem; color: #f8fafc; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  button { padding: 10px 6px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; background: #1e293b; color: #cbd5e1; transition: 0.2s; }
+  button.active { background: #0284c7; color: #fff; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>DAM WATER LEVEL MONITOR</h1>
+  <div class="sub">ESP32-WROOM Telemetry & Spillway Control</div>
+  <div id="statusBadge" class="badge safe">SAFE</div>
+  <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
+  <div class="grid">
+    <div class="stat"><span>WATER LEVEL</span><strong id="lvl">0.0 cm</strong></div>
+    <div class="stat"><span>CAPACITY</span><strong id="pct">0%</strong></div>
+    <div class="stat"><span>SPILLWAY GATE</span><strong id="gate">CLOSED</strong></div>
+    <div class="stat"><span>GATE MODE</span><strong id="mode">AUTO</strong></div>
+  </div>
+  <div class="controls">
+    <button id="btn0" class="active" onclick="setMode(0)">AUTO</button>
+    <button id="btn1" onclick="setMode(1)">OPEN GATE</button>
+    <button id="btn2" onclick="setMode(2)">CLOSE GATE</button>
+  </div>
+</div>
+<script>
+function setMode(m) {
+  fetch('/mode?val=' + m).then(() => fetchData());
+}
+function fetchData() {
+  fetch('/data').then(r => r.json()).then(d => {
+    document.getElementById('lvl').innerText = d.level.toFixed(1) + ' cm';
+    document.getElementById('pct').innerText = d.percent + '%';
+    document.getElementById('gate').innerText = d.gate ? 'OPEN (90°)' : 'CLOSED (0°)';
+    const modes = ['AUTO', 'MANUAL OPEN', 'MANUAL CLOSE'];
+    document.getElementById('mode').innerText = modes[d.mode];
+    [0,1,2].forEach(i => document.getElementById('btn'+i).classList.toggle('active', d.mode === i));
+
+    const badge = document.getElementById('statusBadge');
+    const bar = document.getElementById('barFill');
+    badge.innerText = d.status;
+    bar.style.width = d.percent + '%';
+
+    badge.className = 'badge ' + (d.percent >= 80 ? 'crit' : (d.percent >= 40 ? 'warn' : 'safe'));
+    bar.style.background = d.percent >= 80 ? '#ef4444' : (d.percent >= 40 ? '#eab308' : '#22c55e');
+  });
+}
+setInterval(fetchData, 1000);
+fetchData();
+</script>
+</body>
+</html>
+)rawliteral";
+
+void setRGB(bool r, bool g, bool b) {
+  if (COMMON_ANODE) {
+    digitalWrite(RED_PIN,   r ? LOW : HIGH);
+    digitalWrite(GREEN_PIN, g ? LOW : HIGH);
+    digitalWrite(BLUE_PIN,  b ? LOW : HIGH);
+  } else {
+    digitalWrite(RED_PIN,   r ? HIGH : LOW);
+    digitalWrite(GREEN_PIN, g ? HIGH : LOW);
+    digitalWrite(BLUE_PIN,  b ? HIGH : LOW);
+  }
+}
+
+float readDistanceCM() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+  if (duration == 0) return TANK_HEIGHT_CM;
+  return (duration * 0.0343) / 2.0;
+}
+
+void updateOLED() {
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+
+  display.setCursor(0, 0);
+  display.print("IP: ");
+  display.println(ipStr);
+  display.drawLine(0, 10, 128, 10, SSD1306_WHITE);
+
+  display.setCursor(0, 14);
+  display.print("Level: ");
+  display.print(waterLevelCm, 1);
+  display.print("cm (");
+  display.print(fillPercent);
+  display.println("%)");
+
+  display.setCursor(0, 26);
+  display.print("Status: ");
+  display.println(statusText);
+
+  display.setCursor(0, 38);
+  display.print("Gate: ");
+  display.print(gateOpen ? "OPEN " : "CLOSED ");
+  display.println(gateMode == 0 ? "[AUTO]" : "[MAN]");
+
+  display.drawRect(0, 52, 128, 10, SSD1306_WHITE);
+  int barWidth = map(fillPercent, 0, 100, 0, 124);
+  display.fillRect(2, 54, barWidth, 6, SSD1306_WHITE);
+
+  display.display();
+}
+
+void handleRoot() {
+  server.send(200, "text/html", INDEX_HTML);
+}
+
+void handleData() {
+  String json = "{";
+  json += "\"level\":" + String(waterLevelCm, 1) + ",";
+  json += "\"percent\":" + String(fillPercent) + ",";
+  json += "\"status\":\"" + statusText + "\",";
+  json += "\"gate\":" + String(gateOpen ? "true" : "false") + ",";
+  json += "\"mode\":" + String(gateMode);
+  json += "}";
+  server.send(200, "application/json", json);
+}
+
+void handleMode() {
+  if (server.hasArg("val")) {
+    gateMode = constrain(server.arg("val").toInt(), 0, 2);
+  }
+  server.send(200, "text/plain", "OK");
+}
+
+void connectToRouter() {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setCursor(0, 10);
+  display.println("Connecting Router:");
+  display.println(WIFI_SSID);
+  display.display();
+
+  int attempts = 0;
+  bool blueBlink = false;
+  while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+    blueBlink = !blueBlink;
+    setRGB(false, false, blueBlink);
+    delay(300);
+    attempts++;
+  }
+
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.begin("Wokwi-GUEST", "");
+    attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 15) {
+      blueBlink = !blueBlink;
+      setRGB(false, false, blueBlink);
+      delay(300);
+      attempts++;
+    }
+  }
+
+  setRGB(false, false, false);
+  ipStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "Offline Mode";
+  Serial.println("Web Server IP: http://" + ipStr);
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(RED_PIN, OUTPUT);
+  pinMode(GREEN_PIN, OUTPUT);
+  pinMode(BLUE_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  setRGB(false, false, false);
+  noTone(BUZZER_PIN);
+
+  Wire.begin(SDA_PIN, SCL_PIN);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+
+  gateServo.attach(SERVO_PIN);
+  gateServo.write(0);
+
+  connectToRouter();
+
+  server.on("/", handleRoot);
+  server.on("/data", handleData);
+  server.on("/mode", handleMode);
+  server.begin();
+}
+
+void loop() {
+  server.handleClient();
+  unsigned long currentMillis = millis();
+
+  if (currentMillis - prevSensorMillis >= 250) {
+    prevSensorMillis = currentMillis;
+
+    distanceCm = readDistanceCM();
+    waterLevelCm = constrain(TANK_HEIGHT_CM - distanceCm, 0, TANK_HEIGHT_CM);
+    fillPercent = (int)((waterLevelCm / TANK_HEIGHT_CM) * 100.0);
+
+    if (fillPercent >= 80)      statusText = "OVERFLOW!";
+    else if (fillPercent >= 40) statusText = "WARNING";
+    else                        statusText = "SAFE";
+
+    if (gateMode == 1)      gateOpen = true;
+    else if (gateMode == 2) gateOpen = false;
+    else                    gateOpen = (fillPercent >= 80);
+
+    gateServo.write(gateOpen ? 90 : 0);
+    updateOLED();
+  }
+
+  if (fillPercent >= 80) {
+    tone(BUZZER_PIN, 2000);
+    if (currentMillis - prevAlertMillis >= 150) {
+      prevAlertMillis = currentMillis;
+      alertToggleState = !alertToggleState;
+      setRGB(alertToggleState, false, false);
+    }
+  } 
+  else if (fillPercent >= 40) {
+    setRGB(true, true, false);
+    if (currentMillis - prevAlertMillis >= 200) {
+      prevAlertMillis = currentMillis;
+      beepStep = (beepStep + 1) % 6;
+      if (beepStep == 0 || beepStep == 2) tone(BUZZER_PIN, 1200);
+      else                                noTone(BUZZER_PIN);
+    }
+  } 
+  else {
+    setRGB(false, true, gateMode == 1);
+    noTone(BUZZER_PIN);
+    beepStep = 0;
+  }
+}
