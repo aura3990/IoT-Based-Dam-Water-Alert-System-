@@ -49,6 +49,11 @@ An IoT reservoir monitoring and automated flood-prevention system built on the *
 ---
 
 ## 📦 Libraries Required
+
+<img width="1920" height="1079" alt="image" src="https://github.com/user-attachments/assets/2bb324dd-2c7a-4e1d-aeba-8160a56d3bde" />
+<img width="2362" height="1672" alt="image" src="https://github.com/user-attachments/assets/9a8dd70e-39ad-4f75-af54-d236e18ffd84" />
+
+
 - `Adafruit GFX Library`
 - `Adafruit SSD1306`
 - `ESP32Servo`
