@@ -53,6 +53,12 @@ An IoT reservoir monitoring and automated flood-prevention system built on the *
 <img width="1920" height="1079" alt="image" src="https://github.com/user-attachments/assets/2bb324dd-2c7a-4e1d-aeba-8160a56d3bde" />
 <img width="2362" height="1672" alt="image" src="https://github.com/user-attachments/assets/9a8dd70e-39ad-4f75-af54-d236e18ffd84" />
 
+<img width="1905" height="899" alt="image" src="https://github.com/user-attachments/assets/a50ae3ec-3e25-4248-91aa-9977d12ab48d" />
+<img width="1905" height="899" alt="image" src="https://github.com/user-attachments/assets/2f59b89a-7276-44b0-8163-476e789af9dc" />
+<img width="1914" height="924" alt="image" src="https://github.com/user-attachments/assets/7d23e4fe-1af7-4c42-9a92-01f320d76b12" />
+<img width="1914" height="924" alt="image" src="https://github.com/user-attachments/assets/aee1ce8f-8241-4a2b-b2c8-27f638af4158" />
+
+
 
 - `Adafruit GFX Library`
 - `Adafruit SSD1306`
