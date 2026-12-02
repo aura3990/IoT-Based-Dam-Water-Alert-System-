@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1220">
+<title>Smart Dam Monitoring Dashboard | Demo</title>
+<style>
+:root{--bg:#0b1220;--panel:#152238;--panel2:#1b2b43;--line:#2b405e;--text:#e8f0fb;--muted:#91a4bd;--blue:#38bdf8;--green:#22c55e;--yellow:#facc15;--red:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Arial,Helvetica,sans-serif}
+header{max-width:1250px;margin:auto;padding:25px 20px 14px}h1{margin:0;color:var(--blue);font-size:clamp(23px,4vw,32px)}header p{color:var(--muted);margin:6px 0}
+.pill{display:inline-block;padding:4px 10px;border-radius:20px;background:#3b2f0c;color:var(--yellow);font-size:12px;font-weight:bold;margin-top:8px}
+nav{max-width:1250px;margin:8px auto 20px;padding:0 20px;display:flex;gap:8px;flex-wrap:wrap}
+button,.tab{border:0;border-radius:8px;padding:10px 14px;background:var(--panel2);color:var(--text);font-weight:bold;cursor:pointer}
+nav button.active{background:#0369a1}button:disabled{opacity:.4;cursor:not-allowed}
+main{max-width:1250px;margin:auto;padding:0 20px}.page{display:none}.page.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:14px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:15px}
+.card h3{font-size:12px;letter-spacing:.07em;color:var(--muted);margin:0 0 10px}
+.value{font-size:clamp(22px,3vw,29px);font-weight:750;overflow-wrap:anywhere}.muted,.hint{color:var(--muted);font-size:12px}
+h2{font-size:19px;margin:0 0 15px;color:var(--blue)}.section-title{margin:22px 0 13px}
+.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.blue{color:var(--blue)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.open{background:#15803d}.close{background:#b91c1c}.auto{background:#0369a1}.manual{background:#6d28d9}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:650px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--blue);font-size:12px}
+input,select{background:#0b1729;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px;margin:5px}
+.bar{height:12px;background:#263a55;border-radius:10px;overflow:hidden;margin-top:12px}.bar span{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
+.statusline{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:var(--yellow);display:inline-block}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+@media(max-width:600px){header{padding:20px 14px 10px}nav,main{padding-left:14px;padding-right:14px}.card,.panel{padding:15px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌊 SMART DAM MONITORING SYSTEM</h1>
+  <p>ESP32-based water-level monitoring and automatic gate management</p>
+  <div class="pill">DEMO SIMULATION · RANDOM LIVE DATA</div>
+  <p class="statusline"><span class="dot" id="connectionDot"></span><span id="connectionText">Demo simulator running</span><span style="margin-left:auto" id="clock">--</span></p>
+</header>
+
+<nav>
+  <button class="active" data-page="live">Live Dashboard</button>
+  <button data-page="history">Gate & Water History</button>
+  <button data-page="daily">Daily Reports</button>
+  <button data-page="service">Service & Maintenance</button>
+</nav>
+
+<main>
+<section class="page active" id="live">
+  <h2 class="section-title">Live readings</h2>
+  <div class="grid">
+    <article class="card"><h3>WATER LEVEL STATUS</h3><div class="value blue" id="level">--</div><div class="muted">LOW / MEDIUM / OVERFLOW</div></article>
+    <article class="card"><h3>SENSOR DISTANCE</h3><div class="value" id="distance">-- cm</div><div class="muted">Ultrasonic sensor to water surface</div></article>
+    <article class="card"><h3>GATE POSITION</h3><div class="value green" id="gate">CLOSED</div><div class="muted">Simulated gate state</div></article>
+    <article class="card"><h3>SERVO ANGLE</h3><div class="value" id="angle">0°</div><div class="muted">0° closed · 90° open</div></article>
+    <article class="card"><h3>BUZZER ALERT</h3><div class="value" id="buzzer">OFF</div><div class="muted" id="buzzerNote">No alert</div></article>
+    <article class="card"><h3>CONTROL MODE</h3><div class="value blue" id="mode">AUTO</div><div class="muted">Automatic / Manual</div></article>
+    <article class="card"><h3>LAST GATE OPENED</h3><div class="value" id="lastOpened">No event yet</div><div class="muted" id="lastOpenedDate">--</div></article>
+    <article class="card"><h3>CURRENT OPEN DURATION</h3><div class="value" id="duration">0 min</div><div class="muted">Updates while gate is open</div></article>
+    <article class="card"><h3>WIFI / NETWORK</h3><div class="value green">DEMO</div><div class="muted">No ESP32 connection in simulation</div></article>
+    <article class="card"><h3>OVERFLOW ALERTS TODAY</h3><div class="value red" id="overflowToday">0</div><div class="muted">Simulated alerts</div></article>
+  </div>
+  <div class="panel">
+    <h2>Water level indicator</h2>
+    <div class="statusline"><span>Relative demo level</span><strong id="levelPercent">--%</strong></div>
+    <div class="bar"><span id="levelBar"></span></div>
+    <p class="hint">Demo mapping only: smaller sensor distance represents a higher water level. Calibrate thresholds for your actual tank.</p>
+  </div>
+  <div class="panel">
+    <h2>Gate control</h2>
+    <p class="hint">AUTO mode follows the simulated overflow threshold. Switch to MANUAL to use the demo gate buttons.</p>
+    <div class="actions">
+      <button class="auto" id="autoBtn">AUTO MODE</button><button class="manual" id="manualBtn">MANUAL MODE</button>
+      <button class="open" id="openBtn" disabled>OPEN GATE</button><button class="close" id="closeBtn" disabled>CLOSE GATE</button>
+    </div>
+    <p class="hint" id="controlMessage">Manual controls are disabled in AUTO mode.</p>
+  </div>
+  <div class="panel">
+    <h2>Component status (simulated)</h2>
+    <div class="grid">
+      <div>Ultrasonic sensor: <strong class="green">ONLINE</strong></div>
+      <div>ESP32 controller: <strong class="green">SIMULATED</strong></div>
+      <div>OLED display: <strong class="green">SIMULATED</strong></div>
+      <div>Servo actuator: <strong class="green">SIMULATED</strong></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="history">
+  <h2 class="section-title">Historical records</h2>
+  <div class="panel">
+    <h2>Previous gate operations</h2>
+    <label for="gateDate">Filter date:</label><input type="date" id="gateDate"><button id="clearGateFilter">Show all</button>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Opened at</th><th>Closed at</th><th>Duration</th><th>Reason</th></tr></thead><tbody id="gateHistory"></tbody></table></div>
+  </div>
+  <div class="panel">
+    <h2>Previous water-level readings</h2>
+    <label for="waterDate">Filter date:</label><input type="date" id="waterDate"><button id="clearWaterFilter">Show all</button>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Distance</th><th>Level</th><th>Gate</th></tr></thead><tbody id="waterHistory"></tbody></table></div>
+  </div>
+</section>
+
+<section class="page" id="daily">
+  <h2 class="section-title">Daily reports</h2>
+  <div class="panel"><label for="reportDate">Select report date:</label><input type="date" id="reportDate"><button id="reportBtn">Generate report</button></div>
+  <div class="grid">
+    <article class="card"><h3>HIGHEST WATER LEVEL</h3><div class="value red" id="maxWater">--</div><div class="muted">Smallest sensor distance</div></article>
+    <article class="card"><h3>LOWEST WATER LEVEL</h3><div class="value green" id="minWater">--</div><div class="muted">Largest sensor distance</div></article>
+    <article class="card"><h3>GATE OPENINGS</h3><div class="value" id="gateCount">--</div></article>
+    <article class="card"><h3>OVERFLOW READINGS</h3><div class="value red" id="overflowCount">--</div></article>
+    <article class="card"><h3>TOTAL GATE OPEN TIME</h3><div class="value" id="totalOpenTime">--</div></article>
+    <article class="card"><h3>AVERAGE DISTANCE</h3><div class="value" id="averageDistance">--</div></article>
+  </div>
+  <div class="panel"><h2>Report summary</h2><p id="reportSummary" class="hint">Choose a date to generate a report.</p></div>
+</section>
+
+<section class="page" id="service">
+  <h2 class="section-title">Service & maintenance</h2>
+  <div class="grid">
+    <article class="card"><h3>LAST SERVICE</h3><div class="value" id="lastService">--</div></article>
+    <article class="card"><h3>NEXT SERVICE DUE</h3><div class="value yellow" id="nextService">--</div></article>
+    <article class="card"><h3>SERVICE STATUS</h3><div class="value green" id="serviceStatus">--</div></article>
+    <article class="card"><h3>MAINTENANCE VISITS</h3><div class="value" id="serviceVisits">--</div></article>
+  </div>
+  <div class="panel"><h2>Component inspection records</h2><div class="table-wrap"><table><thead><tr><th>Component</th><th>Condition</th><th>Last checked</th><th>Remarks</th></tr></thead><tbody id="componentRows"></tbody></table></div></div>
+  <div class="panel"><h2>Service history</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Component</th><th>Work performed</th><th>Technician</th><th>Remarks</th></tr></thead><tbody id="serviceRows"></tbody></table></div></div>
+</section>
+</main>
+<footer>Smart Dam Monitoring System · Frontend demonstration · Random data is not real sensor data</footer>
+
+<script>
+"use strict";
+
+// This is a standalone GitHub Pages demo. No ESP32 or server is required.
+const $ = id => document.getElementById(id);
+const rand = (min,max) => Math.random()*(max-min)+min;
+const pick = list => list[Math.floor(Math.random()*list.length)];
+const pad = n => String(n).padStart(2,"0");
+const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dateLabel = d => d.toLocaleDateString("en-IN");
+const timeLabel = d => d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const now = new Date();
+
+let mode = "AUTO";
+let gateOpen = false;
+let gateOpenedAt = null;
+let lastGateEvent = null;
+let currentDistance = 17;
+let currentLevel = "LOW";
+let waterRecords = [];
+let gateRecords = [];
+let overflowEvents = 0;
+
+function randomPastDate(days) {
+  const d = new Date();
+  d.setDate(d.getDate()-Math.floor(rand(0,days)));
+  d.setHours(Math.floor(rand(6,23)),Math.floor(rand(0,60)),0,0);
+  return d;
+}
+
+function addGateEvent(opened, duration, reason) {
+  const closed = new Date(opened.getTime()+duration*60000);
+  gateRecords.push({
+    date:dateKey(opened), opened:timeLabel(opened), closed:timeLabel(closed),
+    duration, reason, sortTime:opened.getTime()
+  });
+}
+
+function seedDemoHistory() {
+  // Seed the previous seven days with plausible-looking SAMPLE records.
+  for(let i=0;i<85;i++){
+    const d=randomPastDate(7);
+    const distance=Number(rand(4,24).toFixed(1));
+    const level=distance<=8?"OVERFLOW":distance<=15?"MEDIUM":"LOW";
+    waterRecords.push({date:dateKey(d),time:timeLabel(d),distance,level,gate:level==="OVERFLOW"?"OPEN":"CLOSED",sortTime:d.getTime()});
+  }
+  for(let i=0;i<14;i++){
+    const d=randomPastDate(7);
+    addGateEvent(d,Math.floor(rand(3,32)),pick(["Overflow threshold","High water level","Manual test operation"]));
+  }
+  waterRecords.sort((a,b)=>b.sortTime-a.sortTime);
+  gateRecords.sort((a,b)=>b.sortTime-a.sortTime);
+}
+
+function addWaterSample() {
+  const d=new Date();
+  waterRecords.unshift({
+    date:dateKey(d),time:timeLabel(d),distance:Number(currentDistance.toFixed(1)),
+    level:currentLevel,gate:gateOpen?"OPEN":"CLOSED",sortTime:d.getTime()
+  });
+  // Retain a manageable demo history (latest 500 readings).
+  if(waterRecords.length>500) waterRecords.length=500;
+}
+
+function changeGate(open, reason) {
+  if(open===gateOpen) return;
+  const t=new Date();
+  if(open){
+    gateOpen=true;
+    gateOpenedAt=t;
+    lastGateEvent={date:dateLabel(t),time:timeLabel(t)};
+  } else {
+    if(gateOpenedAt){
+      const minutes=Math.max(1,Math.round((t-gateOpenedAt)/60000));
+      gateRecords.unshift({
+        date:dateKey(gateOpenedAt),opened:timeLabel(gateOpenedAt),
+        closed:timeLabel(t),duration:minutes,reason:reason||"Automatic / manual operation",
+        sortTime:gateOpenedAt.getTime()
+      });
+    }
+    gateOpen=false;
+    gateOpenedAt=null;
+  }
+}
+
+function simulateTick() {
+  // Random readings drift gradually, rather than jumping wildly each update.
+  currentDistance=Math.max(3,Math.min(25,currentDistance+rand(-2.1,2.1)));
+  currentDistance=Number(currentDistance.toFixed(1));
+  currentLevel=currentDistance<=8?"OVERFLOW":currentDistance<=15?"MEDIUM":"LOW";
+
+  if(mode==="AUTO"){
+    if(currentLevel==="OVERFLOW") changeGate(true,"Automatic overflow response");
+    else if(gateOpen) changeGate(false,"Water level returned below overflow");
+  }
+  if(currentLevel==="OVERFLOW") overflowEvents++;
+  addWaterSample();
+  renderLive();
+}
+
+function renderLive() {
+  const levelEl=$("level");
+  levelEl.textContent=currentLevel;
+  levelEl.className="value "+(currentLevel==="LOW"?"green":currentLevel==="MEDIUM"?"yellow":"red");
+  $("distance").textContent=currentDistance.toFixed(1)+" cm";
+  $("gate").textContent=gateOpen?"OPEN":"CLOSED";
+  $("gate").className="value "+(gateOpen?"red":"green");
+  $("angle").textContent=gateOpen?"90°":"0°";
+  $("buzzer").textContent=currentLevel==="LOW"?"OFF":currentLevel==="MEDIUM"?"INTERMITTENT":"CONTINUOUS";
+  $("buzzerNote").textContent=currentLevel==="LOW"?"No alert":currentLevel==="MEDIUM"?"Medium-level warning":"Overflow warning";
+  $("mode").textContent=mode;
+  $("lastOpened").textContent=lastGateEvent?lastGateEvent.time:"No event yet";
+  $("lastOpenedDate").textContent=lastGateEvent?lastGateEvent.date:"No gate opening recorded";
+  $("duration").textContent=gateOpen&&gateOpenedAt?Math.floor((Date.now()-gateOpenedAt.getTime())/60000)+" min":"0 min";
+  $("overflowToday").textContent=waterRecords.filter(r=>r.date===dateKey(new Date())&&r.level==="OVERFLOW").length;
+  const pct=Math.round((25-currentDistance)/22*100);
+  $("levelPercent").textContent=pct+"%";
+  $("levelBar").style.width=pct+"%";
+  $("levelBar").style.background=currentLevel==="LOW"?"#22c55e":currentLevel==="MEDIUM"?"#facc15":"#f87171";
+  $("openBtn").disabled=mode!=="MANUAL"||gateOpen;
+  $("closeBtn").disabled=mode!=="MANUAL"||!gateOpen;
+  $("controlMessage").textContent=mode==="MANUAL"?"Manual demo controls enabled.":"Automatic mode controls the simulated gate.";
+  $("clock").textContent=new Date().toLocaleString("en-IN");
+}
+
+function addCell(row,value){
+  const td=document.createElement("td");
+  td.textContent=value??"—";
+  row.appendChild(td);
+}
+function renderTable(bodyId,rows,fields,emptyText){
+  const body=$(bodyId); body.replaceChildren();
+  if(!rows.length){
+    const tr=document.createElement("tr"),td=document.createElement("td");
+    td.colSpan=fields.length;td.textContent=emptyText;tr.appendChild(td);body.appendChild(tr);return;
+  }
+  rows.forEach(item=>{
+    const tr=document.createElement("tr");
+    fields.forEach(f=>addCell(tr,item[f]));
+    body.appendChild(tr);
+  });
+}
+
+function renderHistory(){
+  const gd=$("gateDate").value,wd=$("waterDate").value;
+  const gates=gateRecords.filter(r=>!gd||r.date===gd);
+  const waters=waterRecords.filter(r=>!wd||r.date===wd).slice(0,150);
+  renderTable("gateHistory",gates.map(r=>({
+    date:r.date,openedAt:r.opened,closedAt:r.closed,
+    duration:r.duration+" min",reason:r.reason
+  })),["date","openedAt","closedAt","duration","reason"],"No gate operations for this date.");
+  renderTable("waterHistory",waters.map(r=>({
+    date:r.date,time:r.time,distance:r.distance+" cm",level:r.level,gate:r.gate
+  })),["date","time","distance","level","gate"],"No water readings for this date.");
+}
+
+function renderDaily(){
+  const date=$("reportDate").value||dateKey(new Date());
+  const records=waterRecords.filter(r=>r.date===date);
+  const gates=gateRecords.filter(r=>r.date===date);
+  if(!records.length){
+    ["maxWater","minWater","gateCount","overflowCount","totalOpenTime","averageDistance"].forEach(id=>$(id).textContent="—");
+    $("reportSummary").textContent="No sample readings available for this date.";
+    return;
+  }
+  const distances=records.map(r=>r.distance);
+  const avg=distances.reduce((a,b)=>a+b,0)/distances.length;
+  $("maxWater").textContent=Math.min(...distances).toFixed(1)+" cm distance";
+  $("minWater").textContent=Math.max(...distances).toFixed(1)+" cm distance";
+  $("gateCount").textContent=gates.length;
+  $("overflowCount").textContent=records.filter(r=>r.level==="OVERFLOW").length;
+  $("totalOpenTime").textContent=gates.reduce((sum,g)=>sum+g.duration,0)+" min";
+  $("averageDistance").textContent=avg.toFixed(1)+" cm";
+  $("reportSummary").textContent=`${records.length} simulated water readings, ${gates.length} recorded gate operations. These figures are randomly generated demo data, not measurements from a real dam.`;
+}
+
+const components=[
+  {component:"HC-SR04 Ultrasonic Sensor",condition:"GOOD",checked:"01 Dec 2026",remarks:"Demo inspection record"},
+  {component:"ESP32 DevKit Controller",condition:"GOOD",checked:"30 Nov 2026",remarks:"Demo controller check"},
+  {component:"SG90 Servo Motor",condition:"CHECK SOON",checked:"28 Nov 2026",remarks:"Demo movement inspection"},
+  {component:"SSD1306 OLED Display",condition:"GOOD",checked:"29 Nov 2026",remarks:"Demo display check"},
+  {component:"RGB LED and Buzzer",condition:"GOOD",checked:"27 Nov 2026",remarks:"Demo alert test"}
+];
+const serviceRecords=[
+  {date:"01 Dec 2026",component:"HC-SR04 Sensor",work:"Sensor cleaning and inspection",technician:"Demo Technician",remarks:"Sample record"},
+  {date:"30 Nov 2026",component:"ESP32 Controller",work:"Controller connection check",technician:"Demo Technician",remarks:"Sample record"},
+  {date:"28 Nov 2026",component:"Servo Motor",work:"Gate movement inspection",technician:"Demo Technician",remarks:"Sample record"},
+  {date:"25 Nov 2026",component:"OLED Display",work:"Display inspection",technician:"Demo Technician",remarks:"Sample record"}
+];
+function renderService(){
+  $("lastService").textContent="01 Dec 2026";
+  $("nextService").textContent="15 Dec 2026";
+  $("serviceStatus").textContent="DEMO SCHEDULE";
+  $("serviceVisits").textContent=serviceRecords.length;
+  renderTable("componentRows",components,["component","condition","checked","remarks"],"No sample component data.");
+  renderTable("serviceRows",serviceRecords,["date","component","work","technician","remarks"],"No sample service data.");
+}
+
+function setMode(next){
+  mode=next;
+  renderLive();
+}
+function setManualGate(open){
+  if(mode!=="MANUAL")return;
+  changeGate(open,"Manual demo operation");
+  addWaterSample();
+  renderLive();
+  renderHistory();
+}
+
+document.querySelectorAll("nav button").forEach(button=>{
+  button.addEventListener("click",()=>{
+    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+    button.classList.add("active");
+    $(button.dataset.page).classList.add("active");
+    if(button.dataset.page==="history")renderHistory();
+    if(button.dataset.page==="daily")renderDaily();
+    if(button.dataset.page==="service")renderService();
+  });
+});
+$("autoBtn").addEventListener("click",()=>setMode("AUTO"));
+$("manualBtn").addEventListener("click",()=>setMode("MANUAL"));
+$("openBtn").addEventListener("click",()=>setManualGate(true));
+$("closeBtn").addEventListener("click",()=>setManualGate(false));
+$("gateDate").addEventListener("change",renderHistory);
+$("waterDate").addEventListener("change",renderHistory);
+$("clearGateFilter").addEventListener("click",()=>{$("gateDate").value="";renderHistory();});
+$("clearWaterFilter").addEventListener("click",()=>{$("waterDate").value="";renderHistory();});
+$("reportBtn").addEventListener("click",renderDaily);
+
+function init(){
+  const today=dateKey(new Date());
+  $("reportDate").value=today;
+  seedDemoHistory();
+  renderLive();renderHistory();renderDaily();renderService();
+  // Simulate one new reading every 2 seconds.
+  setInterval(simulateTick,2000);
+  // Refresh duration and clock once per second.
+  setInterval(renderLive,1000);
+}
+init();
+</script>
+</body>
+</html>
