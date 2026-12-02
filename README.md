@@ -50,13 +50,14 @@ An IoT reservoir monitoring and automated flood-prevention system built on the *
 
 ## 📦 Libraries Required
 
-<img width="1920" height="1079" alt="image" src="https://github.com/user-attachments/assets/2bb324dd-2c7a-4e1d-aeba-8160a56d3bde" />
-<img width="2362" height="1672" alt="image" src="https://github.com/user-attachments/assets/9a8dd70e-39ad-4f75-af54-d236e18ffd84" />
+<img width="1920" height="1079" alt="image" src="https://github.com/user-attachments/assets/8423bf6b-de64-4897-a23a-2ad59c5935e1" />
+<img width="1920" height="1079" alt="Screenshot 2026-12-01 205510" src="https://github.com/user-attachments/assets/9f858f21-b854-4225-9f69-49875e8bb6f9" />
+<img width="2362" height="1672" alt="SCH_Schematic1_1-P1_2026-12-02" src="https://github.com/user-attachments/assets/ead3ea60-eb6a-441e-981a-672a0d980fd7" />
+<img width="1905" height="899" alt="image" src="https://github.com/user-attachments/assets/88ae640b-3894-4162-a15e-30146c8f2fc8" />
+<img width="1914" height="924" alt="image" src="https://github.com/user-attachments/assets/bbd74641-89ab-4b0e-8ee6-d5e9d0253b59" />
 
-<img width="1905" height="899" alt="image" src="https://github.com/user-attachments/assets/a50ae3ec-3e25-4248-91aa-9977d12ab48d" />
-<img width="1905" height="899" alt="image" src="https://github.com/user-attachments/assets/2f59b89a-7276-44b0-8163-476e789af9dc" />
-<img width="1914" height="924" alt="image" src="https://github.com/user-attachments/assets/7d23e4fe-1af7-4c42-9a92-01f320d76b12" />
-<img width="1914" height="924" alt="image" src="https://github.com/user-attachments/assets/aee1ce8f-8241-4a2b-b2c8-27f638af4158" />
+
+
 
 
 
